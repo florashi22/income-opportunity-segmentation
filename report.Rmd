@@ -1,0 +1,107 @@
+---
+title: "Income Opportunity Segmentation"
+subtitle: "A business analytics case study for workforce and nonprofit resource allocation"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.align = "center",
+  out.width = "90%"
+)
+
+library(dplyr)
+library(knitr)
+library(readr)
+library(scales)
+
+source("R/prepare_data.R")
+
+if (!file.exists("outputs/tables/model_summary.csv")) {
+  source("scripts/run_analysis.R")
+}
+
+adult <- prepare_adult_income_data()
+model_summary <- read_csv("outputs/tables/model_summary.csv", show_col_types = FALSE)
+feature_importance <- read_csv("outputs/tables/feature_importance.csv", show_col_types = FALSE)
+```
+
+## Executive Summary
+
+This project evaluates income opportunity patterns in the UCI Adult Census Income dataset and reframes a predictive modeling assignment as a practical business analytics case. The goal is not to automate decisions about people. The goal is to help a nonprofit, workforce board, or people analytics team understand which observable factors are most associated with higher-income outcomes and where targeted support could be most useful.
+
+Key takeaways:
+
+- Income outcomes are unevenly distributed across occupation, education, hours worked, and household-status segments.
+- Interpretable models provide most of the stakeholder value because they explain which signals matter.
+- More complex models improve predictive performance only if their findings can still be translated into action.
+- Sensitive demographic attributes should be used for bias auditing and equity monitoring, not for automatic eligibility decisions.
+
+## Dataset Snapshot
+
+```{r}
+tibble(
+  metric = c("Records", "Features after cleaning", "High-income share"),
+  value = c(
+    format(nrow(adult), big.mark = ","),
+    ncol(adult) - 1,
+    percent(mean(adult$income_flag), accuracy = 0.1)
+  )
+) |>
+  kable()
+```
+
+![Income baseline](assets/figures/income_baseline.png)
+
+## Segmentation Insight
+
+The analysis shifts the framing from "who earns more than $50K" to "which career and education segments signal higher economic opportunity." That framing is more useful for business stakeholders because it can inform program design, outreach, coaching, and measurement.
+
+![Occupation opportunity](assets/figures/occupation_opportunity.png)
+
+## Modeling Approach
+
+The project benchmarks three practical modeling approaches:
+
+- **Logistic regression** for an interpretable baseline.
+- **LASSO logistic regression** for feature selection and simpler deployment.
+- **Random forest** for nonlinear signal capture and feature importance.
+
+```{r}
+model_summary |>
+  mutate(
+    roc_auc = round(roc_auc, 3),
+    accuracy = percent(accuracy, accuracy = 0.1)
+  ) |>
+  rename(
+    Model = model,
+    `ROC-AUC` = roc_auc,
+    Accuracy = accuracy
+  ) |>
+  kable()
+```
+
+## Drivers of Opportunity
+
+The strongest predictive signals are not surprising, which is useful: education, role type, hours worked, age, relationship or household status, and capital income patterns carry much of the signal. The business value comes from turning these signals into program hypotheses.
+
+![Feature importance](assets/figures/feature_importance.png)
+
+## Business Recommendations
+
+1. Prioritize support around career transitions into higher-opportunity occupations, especially where education requirements and training pathways are clear.
+2. Use education and hours-worked signals to identify where coaching, credential support, or scheduling flexibility may unlock mobility.
+3. Treat model outputs as segmentation evidence, not final decisions. Human review and fairness checks are required before operational use.
+4. Track outcomes over time: income lift, job placement, credential completion, and retention are better success metrics than model accuracy alone.
+
+## Responsible Use
+
+The Adult dataset includes sensitive demographic fields and reflects historical labor-market inequality. A production version of this work would need fairness evaluation, protected-class impact analysis, stakeholder review, and clear rules preventing automated exclusion.
